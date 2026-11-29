@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retro Source Vault — Legally Available Classic Game Source Code</title>
+<style>
+  :root{
+    --bg:#0d0f1a; --panel:#161a2b; --panel2:#1e2338; --text:#e8eaf6; --muted:#9aa0c3;
+    --accent:#ff4f8b; --accent2:#39d0ff; --ok:#3ddc97; --warn:#ffc857; --line:#2a3050;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);
+    background-image:radial-gradient(circle at 20% 0%,#24124a 0,transparent 40%),radial-gradient(circle at 90% 10%,#0b3b52 0,transparent 35%);
+    min-height:100vh}
+  header{padding:28px 24px 10px;max-width:1300px;margin:0 auto}
+  h1{margin:0;font-family:"Courier New",monospace;font-size:clamp(26px,4vw,40px);letter-spacing:2px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);margin:6px 0 0;font-size:15px}
+  .controls{max-width:1300px;margin:16px auto 0;padding:0 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  input[type=search],select{background:var(--panel);border:1px solid var(--line);color:var(--text);padding:11px 14px;border-radius:10px;font-size:15px;outline:none}
+  input[type=search]{flex:1 1 280px}
+  input[type=search]:focus,select:focus{border-color:var(--accent2)}
+  .chips{max-width:1300px;margin:12px auto 0;padding:0 24px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:999px;cursor:pointer;font-size:13px;user-select:none}
+  .chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .stats{max-width:1300px;margin:14px auto 0;padding:0 24px;color:var(--muted);font-size:14px}
+  main{max-width:1300px;margin:0 auto;padding:16px 24px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:transform .15s,border-color .15s}
+  .card:hover{transform:translateY(-2px);border-color:var(--accent2)}
+  .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .title{font-weight:700;font-size:17px;line-height:1.25}
+  .year{font-family:"Courier New",monospace;color:var(--accent2);font-size:13px;white-space:nowrap}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:11px;padding:3px 8px;border-radius:6px;background:#262c48;color:#c8cdf0;letter-spacing:.3px}
+  .tag.cat-official{background:#123d2e;color:var(--ok)}
+  .tag.cat-data{background:#13344a;color:var(--accent2)}
+  .tag.cat-decomp{background:#45360f;color:var(--warn)}
+  .tag.cat-port{background:#3a1840;color:#e59cff}
+  .tag.cat-original{background:#3d1424;color:#ff8fb3}
+  .desc{color:var(--muted);font-size:14px;line-height:1.45;flex:1}
+  .meta{font-size:12px;color:#7d84ad}
+  .meta b{color:#b7bce0;font-weight:600}
+  .note{font-size:12px;background:#2d2410;color:var(--warn);border:1px solid #5a4815;padding:7px 9px;border-radius:8px}
+  .btns{display:flex;gap:8px}
+  .btn{flex:1;text-align:center;text-decoration:none;padding:9px 10px;border-radius:9px;font-size:14px;font-weight:600}
+  .btn.dl{background:var(--accent);color:#fff}
+  .btn.dl:hover{filter:brightness(1.1)}
+  .btn.view{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .btn.view:hover{border-color:var(--accent2)}
+  .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:50px}
+  footer{max-width:1300px;margin:0 auto;padding:0 24px 40px;color:#6f76a0;font-size:12.5px;line-height:1.6}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:16px auto 0;max-width:1252px}
+  summary{cursor:pointer;font-weight:600;color:var(--text)}
+  details p{color:var(--muted);font-size:14px;line-height:1.55;margin:8px 0}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  .tabs{max-width:1300px;margin:14px auto 0;padding:0 24px;display:flex;gap:8px;flex-wrap:wrap}
+  .tab{background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:10px 16px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600}
+  .tab.active{background:linear-gradient(90deg,var(--accent),#c43dff);border-color:transparent;color:#fff}
+  #tab-overhaul,#tab-play{max-width:1300px;margin:0 auto;padding:16px 24px 30px}
+  #play-frame{height:max(760px,82vh)}
+  .ovh-intro{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 12px}
+  .ovh-frame{width:100%;height:min(78vh,820px);border:1px solid var(--line);border-radius:14px;background:#000;display:block}
+  .ovh-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .ovh-links a{color:var(--accent2);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>&#9654; RETRO SOURCE VAULT</h1>
+  <p class="sub">Browse and download classic game source code, disassemblies, and free game data that has been released legally.</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="catalog" role="tab">Source Catalog</button>
+  <button class="tab" data-tab="play" role="tab">🎮 Play Any Game (ROMs · discs · WADs)</button>
+  <button class="tab" data-tab="overhaul" role="tab">Graphics Overhaul (WAD renderer)</button>
+</nav>
+
+<section id="tab-play" class="tab-page" hidden>
+  <p class="ovh-intro">Upload <b>any</b> game file you own: NES, SNES, N64, Game Boy, GBA, DS, Mega Drive, Master System, Game Gear, 32X, Sega CD, Saturn, PlayStation, PSP, PC Engine, Atari, Lynx, Jaguar, Neo Geo Pocket, WonderSwan, ColecoVision, Commodore 64 and Amiga, arcade ZIPs, DOS games, or Doom-engine WADs. The type is detected from the file's contents and sent to the right player: EmulatorJS (libretro cores) or the Graphics Overhaul. ZIP and 7z work, a BIOS can be added for systems that need one, save states are built in, and games you play are kept in a local library. Wii, GameCube, PS2 and Switch can't run in a browser, and the page says so plainly.</p>
+  <iframe class="ovh-frame" id="play-frame" title="Play any game" allow="fullscreen; gamepad; autoplay; cross-origin-isolated" allowfullscreen data-src="play.html"></iframe>
+  <div class="ovh-links"><a href="play.html" target="_blank" rel="noopener">Open full-window ↗</a><a href="README.md#play-any-game" target="_blank">How it works</a></div>
+</section>
+
+<section id="tab-overhaul" class="tab-page" hidden>
+  <p class="ovh-intro">Load a WAD and explore its maps through two renderers: the <b>original</b> (palette and COLORMAP light diminishing) and an <b>enhanced</b> liminal-pool overhaul (procedural PBR tile materials, pool water with caustics, screen-space reflections, SSAO, volumetric haze, auto-exposure, filmic grading, up to 4K internal resolution). Map data, sprites and their placement come straight from the WAD and are never modified. The free <b>Freedoom</b> WADs are bundled, or you can load your own legally owned IWAD. Click the view to look around, <b>Tab</b> switches renderer, <b>H</b> shows help. Once the enhanced view renders, the <b>Download</b> button unlocks 4K photos, before/after images, flythrough videos, a <b>GZDoom .pk3 material pack</b> (play the real game with the enhanced surfaces), galleries and an offline bundle. <b>T</b> starts an automatic tour.</p>
+  <iframe class="ovh-frame" id="ovh-frame" title="Graphics overhaul renderer" allow="fullscreen; gamepad" allowfullscreen data-src="enhanced-game.html"></iframe>
+  <div class="ovh-links"><a href="enhanced-game.html" target="_blank" rel="noopener">Open full-window ↗</a><a href="README.md" target="_blank">README</a><a href="BUILD.md" target="_blank">BUILD</a></div>
+</section>
+
+<div id="tab-catalog">
+<div style="padding:0 24px">
+<details>
+  <summary>What's in here (and what isn't)?</summary>
+  <p>Every entry links to a public repository where the code is published by the rights holder, under an open licence, or as a clean-room fan project. <b>No commercial ROMs, ISOs, or copyrighted WAD/PAK game data are included or linked.</b></p>
+  <div class="legend">
+    <span class="tag cat-official">Official Release</span><span class="desc" style="flex:0 1 auto">Source code released by the original developer or publisher.</span>
+  </div>
+  <div class="legend">
+    <span class="tag cat-data">Free Game Data</span><span class="desc" style="flex:0 1 auto">Freely licensed replacement assets, such as the Freedoom IWADs.</span>
+  </div>
+  <div class="legend">
+    <span class="tag cat-decomp">Fan Decompilation</span><span class="desc" style="flex:0 1 auto">Reverse-engineered code with no game assets. To build it, you need a ROM dumped from a cartridge or disc you own.</span>
+  </div>
+  <div class="legend">
+    <span class="tag cat-port">Source Port / Engine</span><span class="desc" style="flex:0 1 auto">Modernised engines built on released code. Most need the original game data.</span>
+  </div>
+  <div class="legend">
+    <span class="tag cat-original">Open-Source Game</span><span class="desc" style="flex:0 1 auto">Complete free games, code and assets included.</span>
+  </div>
+</details>
+</div>
+
+<div class="controls">
+  <input type="search" id="q" placeholder="Search games, developers, platforms…  (e.g. doom, zelda, n64)" autofocus>
+  <select id="platform"><option value="">All platforms</option></select>
+  <select id="sort">
+    <option value="year">Sort: Year (oldest)</option>
+    <option value="year-desc">Sort: Year (newest)</option>
+    <option value="title">Sort: Title A–Z</option>
+  </select>
+</div>
+<div class="chips" id="chips"></div>
+<div class="stats" id="stats"></div>
+<main id="grid"></main>
+
+<footer>
+  "Download ZIP" pulls the latest snapshot straight from GitHub (<code>archive/HEAD.zip</code>). Check each repository's LICENSE before you reuse anything: GPL, non-commercial, and custom licences all appear here.
+  Trademarks belong to their respective owners. The fan decompilation projects distribute no copyrighted assets.
+</footer>
+
+</div><!-- /tab-catalog -->
+<script>
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
+  const t=b.dataset.tab;
+  document.getElementById('tab-catalog').hidden=t!=='catalog';
+  document.getElementById('tab-overhaul').hidden=t!=='overhaul';
+  document.getElementById('tab-play').hidden=t!=='play';
+  const f=document.getElementById(t==='play'?'play-frame':'ovh-frame');
+  if(t!=='catalog' && !f.src) f.src=f.dataset.src; // lazy-load the page the first time its tab opens
+  history.replaceState(null,'','#'+t);
+});
+{const h=location.hash.slice(1); const b=document.querySelector(`.tab[data-tab="${h}"]`); if(b && h!=='catalog') b.click();}
+const CATS = {
+  official:{label:"Official Release",cls:"cat-official"},
+  data:{label:"Free Game Data",cls:"cat-data"},
+  decomp:{label:"Fan Decompilation",cls:"cat-decomp"},
+  port:{label:"Source Port / Engine",cls:"cat-port"},
+  original:{label:"Open-Source Game",cls:"cat-original"},
+};
+
+// repo = GitHub owner/name. All repositories were confirmed to exist when this catalog was built.
+const GAMES = [
+  // ---------- Official releases ----------
+  {t:"Wolfenstein 3D",y:1992,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/wolf3d",d:"The original DOS source for the game that popularised the first-person shooter. Released by id Software."},
+  {t:"Doom",y:1993,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/DOOM",d:"The Linux Doom source released by id in 1997. This code is the root of every Doom source port. Game data (WAD) is not included."},
+  {t:"Quake",y:1996,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/Quake",d:"Source for Quake, WinQuake, GLQuake and QuakeWorld. Released by id in 1999."},
+  {t:"Quake Tools (QBSP, VIS, Light)",y:1996,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/Quake-Tools",d:"The original map compiler and tools used to build Quake levels."},
+  {t:"Quake II",y:1997,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/Quake-2",d:"Full engine and game-logic source for Quake II. Released in 2001."},
+  {t:"Quake II Tools",y:1997,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/Quake-2-Tools",d:"Map compilers and utilities for Quake II."},
+  {t:"Quake III Arena",y:1999,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/Quake-III-Arena",d:"The id Tech 3 engine source, famous for the fast inverse square root."},
+  {t:"Return to Castle Wolfenstein (Single Player)",y:2001,p:["PC / DOS"],dev:"Gray Matter / id Software",c:"official",lic:"GPLv3",repo:"id-Software/RTCW-SP",d:"Single-player source for RTCW, built on id Tech 3."},
+  {t:"Return to Castle Wolfenstein (Multiplayer)",y:2001,p:["PC / DOS"],dev:"Nerve / id Software",c:"official",lic:"GPLv3",repo:"id-Software/RTCW-MP",d:"Multiplayer source for RTCW."},
+  {t:"Wolfenstein: Enemy Territory",y:2003,p:["PC / DOS"],dev:"Splash Damage / id Software",c:"official",lic:"GPLv3",repo:"id-Software/Enemy-Territory",d:"Source for the free team-based multiplayer shooter."},
+  {t:"Doom 3",y:2004,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv3",repo:"id-Software/DOOM-3",d:"The id Tech 4 engine, released in 2011."},
+  {t:"Doom 3: BFG Edition",y:2012,p:["PC / DOS"],dev:"id Software",c:"official",lic:"GPLv3",repo:"id-Software/DOOM-3-BFG",d:"The updated Doom 3 BFG Edition engine source."},
+  {t:"Wolfenstein 3D (iOS)",y:2009,p:["iOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/Wolf3D-iOS",d:"id's official iPhone port of Wolfenstein 3D."},
+  {t:"Doom Classic (iOS)",y:2009,p:["iOS"],dev:"id Software",c:"official",lic:"GPLv2",repo:"id-Software/DOOM-iOS",d:"id's official iPhone port of Doom."},
+  {t:"Prince of Persia (Apple II)",y:1989,p:["Apple II"],dev:"Jordan Mechner",c:"official",lic:"See repo",repo:"jmechner/Prince-of-Persia-Apple-II",d:"The original 6502 assembly source, recovered from old floppy disks and published by the game's creator."},
+  {t:"Heretic",y:1994,p:["PC / DOS"],dev:"Raven Software",c:"official",lic:"GPLv2",repo:"historicalsource/heretic",d:"Raven's Doom-engine fantasy shooter. The source was released under the GPL in 2008. This repo is an archive mirror."},
+  {t:"Hexen: Beyond Heretic",y:1995,p:["PC / DOS"],dev:"Raven Software",c:"official",lic:"GPLv2",repo:"historicalsource/Hexen",d:"Raven's class-based follow-up to Heretic. GPL release, archive mirror."},
+  {t:"Rise of the Triad",y:1995,p:["PC / DOS"],dev:"Apogee",c:"official",lic:"GPLv2",repo:"videogamepreservation/rott",d:"Apogee released the source under the GPL in 2002. This repo is a preservation mirror."},
+  {t:"Descent",y:1995,p:["PC / DOS"],dev:"Parallax Software",c:"official",lic:"Non-commercial",repo:"videogamepreservation/descent",d:"The 6DOF shooter's source, released by Parallax in 1997 under a non-commercial licence. Preservation mirror."},
+  {t:"Descent 3",y:1999,p:["PC / DOS"],dev:"Outrage Entertainment",c:"official",lic:"GPLv3",repo:"DescentDevelopers/Descent3",d:"Released by former Outrage developer Kevin Bentley in 2024 and actively maintained by the community."},
+  {t:"Star Wars Jedi Knight II: Jedi Outcast",y:2002,p:["PC / DOS"],dev:"Raven Software",c:"official",lic:"GPLv2",repo:"grayj/Jedi-Outcast",d:"Raven's 2013 source release, mirrored on GitHub."},
+  {t:"Star Wars Jedi Knight: Jedi Academy",y:2003,p:["PC / DOS"],dev:"Raven Software",c:"official",lic:"GPLv2",repo:"grayj/Jedi-Academy",d:"Raven's 2013 source release, mirrored on GitHub."},
+  {t:"Command & Conquer: Tiberian Dawn",y:1995,p:["PC / DOS"],dev:"Westwood / EA",c:"official",lic:"GPLv3",repo:"electronicarts/CnC_Tiberian_Dawn",d:"The original C&C source code, officially published by Electronic Arts."},
+  {t:"Command & Conquer: Red Alert",y:1996,p:["PC / DOS"],dev:"Westwood / EA",c:"official",lic:"GPLv3",repo:"electronicarts/CnC_Red_Alert",d:"Red Alert source, officially published by EA."},
+  {t:"Command & Conquer Remastered Collection (DLLs)",y:2020,p:["PC / DOS"],dev:"Petroglyph / EA",c:"official",lic:"GPLv3",repo:"electronicarts/CnC_Remastered_Collection",d:"The TiberianDawn.dll and RedAlert.dll source from the Remastered Collection, released to support modding."},
+  {t:"Command & Conquer: Renegade",y:2002,p:["PC / DOS"],dev:"Westwood / EA",c:"official",lic:"GPLv3",repo:"electronicarts/CnC_Renegade",d:"Source for Westwood's first-person C&C spin-off."},
+  {t:"Command & Conquer: Generals – Zero Hour",y:2003,p:["PC / DOS"],dev:"EA Pacific",c:"official",lic:"GPLv3",repo:"electronicarts/CnC_Generals_Zero_Hour",d:"Source for Generals and its Zero Hour expansion."},
+  {t:"MS-DOS 1.25 / 2.0 / 4.0",y:1983,p:["PC / DOS"],dev:"Microsoft",c:"official",lic:"MIT",repo:"microsoft/MS-DOS",d:"Not a game, but it's the OS that ran them. Microsoft's official historical source release."},
+
+  // ---------- Free game data (WADs) ----------
+  {t:"Freedoom: Phase 1 & 2 (WADs)",y:2003,p:["PC / DOS"],dev:"Freedoom Project",c:"data",lic:"BSD",repo:"freedoom/freedoom",d:"Complete, free replacement IWADs (freedoom1.wad and freedoom2.wad) that work with any Doom source port. This is a legal way to play Doom-engine games and mods.",rel:true},
+
+  // ---------- Fan decompilations / disassemblies ----------
+  {t:"Super Mario 64",y:1996,p:["Nintendo 64"],dev:"n64decomp (fan project)",c:"decomp",lic:"Fan project",repo:"n64decomp/sm64",d:"A full matching decompilation of Super Mario 64 in C.",needRom:true},
+  {t:"Super Mario 64 (PC Port)",y:1996,p:["Nintendo 64","PC / DOS"],dev:"sm64-port (fan project)",c:"decomp",lic:"Fan project",repo:"sm64-port/sm64-port",d:"A native PC port built from the SM64 decompilation.",needRom:true},
+  {t:"Super Mario 64 (sm64ex)",y:1996,p:["Nintendo 64","PC / DOS"],dev:"sm64pc (fan project)",c:"decomp",lic:"Fan project",repo:"sm64pc/sm64ex",d:"An extended PC port with widescreen, 60 FPS and mod support.",needRom:true},
+  {t:"The Legend of Zelda: Ocarina of Time",y:1998,p:["Nintendo 64"],dev:"ZeldaRET (fan project)",c:"decomp",lic:"Fan project",repo:"zeldaret/oot",d:"A complete decompilation of Ocarina of Time.",needRom:true},
+  {t:"Ship of Harkinian (OoT PC Port)",y:1998,p:["Nintendo 64","PC / DOS"],dev:"HarbourMasters (fan project)",c:"decomp",lic:"Fan project",repo:"HarbourMasters/Shipwright",d:"A PC port of Ocarina of Time built on the decomp, with enhancements and randomiser support.",needRom:true},
+  {t:"The Legend of Zelda: Majora's Mask",y:2000,p:["Nintendo 64"],dev:"ZeldaRET (fan project)",c:"decomp",lic:"Fan project",repo:"zeldaret/mm",d:"A decompilation of Majora's Mask.",needRom:true},
+  {t:"2 Ship 2 Harkinian (MM PC Port)",y:2000,p:["Nintendo 64","PC / DOS"],dev:"HarbourMasters (fan project)",c:"decomp",lic:"Fan project",repo:"2ship2harkinian/2ship2harkinian",d:"A PC port of Majora's Mask built on the decomp.",needRom:true},
+  {t:"Star Fox 64 (Starship PC Port)",y:1997,p:["Nintendo 64","PC / DOS"],dev:"HarbourMasters (fan project)",c:"decomp",lic:"Fan project",repo:"HarbourMasters/Starship",d:"A PC port of Star Fox 64 built on its decompilation.",needRom:true},
+  {t:"Mario Kart 64",y:1996,p:["Nintendo 64"],dev:"n64decomp (fan project)",c:"decomp",lic:"Fan project",repo:"n64decomp/mk64",d:"A decompilation of Mario Kart 64.",needRom:true},
+  {t:"Perfect Dark",y:2000,p:["Nintendo 64"],dev:"n64decomp (fan project)",c:"decomp",lic:"Fan project",repo:"n64decomp/perfect_dark",d:"A decompilation of Rare's Perfect Dark.",needRom:true},
+  {t:"Perfect Dark (PC Port)",y:2000,p:["Nintendo 64","PC / DOS"],dev:"Community (fan project)",c:"decomp",lic:"Fan project",repo:"perfect-dark-pc-port/perfect_dark",d:"A native PC port of Perfect Dark.",needRom:true},
+  {t:"Paper Mario",y:2000,p:["Nintendo 64"],dev:"pmret (fan project)",c:"decomp",lic:"Fan project",repo:"pmret/papermario",d:"A decompilation of Paper Mario.",needRom:true},
+  {t:"Space Station Silicon Valley",y:1998,p:["Nintendo 64"],dev:"mkst (fan project)",c:"decomp",lic:"Fan project",repo:"mkst/sssv",d:"A decompilation of DMA Design's N64 cult classic.",needRom:true},
+  {t:"The Legend of Zelda: A Link to the Past (zelda3)",y:1991,p:["SNES"],dev:"snesrev (fan project)",c:"decomp",lic:"Fan project",repo:"snesrev/zelda3",d:"A C reimplementation of A Link to the Past. Assets are extracted from your own ROM.",needRom:true},
+  {t:"Super Mario World (smw)",y:1990,p:["SNES"],dev:"snesrev (fan project)",c:"decomp",lic:"Fan project",repo:"snesrev/smw",d:"A C reimplementation of Super Mario World.",needRom:true},
+  {t:"Super Metroid (sm)",y:1994,p:["SNES"],dev:"snesrev (fan project)",c:"decomp",lic:"Fan project",repo:"snesrev/sm",d:"A C reimplementation of Super Metroid.",needRom:true},
+  {t:"Pokémon Red & Blue",y:1996,p:["Game Boy"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokered",d:"A full disassembly of Pokémon Red and Blue.",needRom:true},
+  {t:"Pokémon Yellow",y:1998,p:["Game Boy"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokeyellow",d:"A disassembly of Pokémon Yellow.",needRom:true},
+  {t:"Pokémon Gold & Silver",y:1999,p:["Game Boy Color"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokegold",d:"A disassembly of Pokémon Gold and Silver.",needRom:true},
+  {t:"Pokémon Crystal",y:2000,p:["Game Boy Color"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokecrystal",d:"A disassembly of Pokémon Crystal.",needRom:true},
+  {t:"Pokémon Pinball",y:1999,p:["Game Boy Color"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokepinball",d:"A disassembly of Pokémon Pinball.",needRom:true},
+  {t:"Pokémon Ruby & Sapphire",y:2002,p:["Game Boy Advance"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokeruby",d:"A decompilation of Pokémon Ruby and Sapphire.",needRom:true},
+  {t:"Pokémon FireRed & LeafGreen",y:2004,p:["Game Boy Advance"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokefirered",d:"A decompilation of FireRed and LeafGreen.",needRom:true},
+  {t:"Pokémon Emerald",y:2004,p:["Game Boy Advance"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokeemerald",d:"A decompilation of Pokémon Emerald, the base of most GBA ROM-hack work.",needRom:true},
+  {t:"The Legend of Zelda: The Minish Cap",y:2004,p:["Game Boy Advance"],dev:"ZeldaRET (fan project)",c:"decomp",lic:"Fan project",repo:"zeldaret/tmc",d:"A decompilation of The Minish Cap.",needRom:true},
+  {t:"Pokémon Diamond & Pearl",y:2006,p:["Nintendo DS"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokediamond",d:"A decompilation of Diamond and Pearl. Work in progress.",needRom:true},
+  {t:"Pokémon Platinum",y:2008,p:["Nintendo DS"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokeplatinum",d:"A decompilation of Pokémon Platinum. Work in progress.",needRom:true},
+  {t:"Pokémon HeartGold & SoulSilver",y:2009,p:["Nintendo DS"],dev:"pret (fan project)",c:"decomp",lic:"Fan project",repo:"pret/pokeheartgold",d:"A decompilation of HGSS. Work in progress.",needRom:true},
+  {t:"Super Smash Bros. Melee",y:2001,p:["GameCube"],dev:"doldecomp (fan project)",c:"decomp",lic:"Fan project",repo:"doldecomp/melee",d:"A decompilation of Melee. Work in progress.",needRom:true},
+  {t:"The Legend of Zelda: Twilight Princess",y:2006,p:["GameCube"],dev:"ZeldaRET (fan project)",c:"decomp",lic:"Fan project",repo:"zeldaret/tp",d:"A decompilation of Twilight Princess (GameCube). Work in progress.",needRom:true},
+  {t:"Castlevania: Symphony of the Night",y:1997,p:["PlayStation"],dev:"Xeeynamo (fan project)",c:"decomp",lic:"Fan project",repo:"Xeeynamo/sotn-decomp",d:"A decompilation of SotN. Work in progress.",needRom:true},
+  {t:"Sonic the Hedgehog",y:1991,p:["Sega Genesis"],dev:"Sonic Retro (fan project)",c:"decomp",lic:"Fan project",repo:"sonicretro/s1disasm",d:"A 68000 assembly disassembly of the original Sonic.",needRom:true},
+  {t:"Sonic the Hedgehog 2",y:1992,p:["Sega Genesis"],dev:"Sonic Retro (fan project)",c:"decomp",lic:"Fan project",repo:"sonicretro/s2disasm",d:"A disassembly of Sonic 2.",needRom:true},
+  {t:"Sonic CD",y:1993,p:["Sega CD"],dev:"Sonic Retro (fan project)",c:"decomp",lic:"Fan project",repo:"sonicretro/scddisasm",d:"A disassembly of Sonic CD.",needRom:true},
+  {t:"Sonic 3 & Knuckles",y:1994,p:["Sega Genesis"],dev:"Sonic Retro (fan project)",c:"decomp",lic:"Fan project",repo:"sonicretro/skdisasm",d:"A disassembly of Sonic 3 & Knuckles.",needRom:true},
+  {t:"Diablo (DevilutionX)",y:1996,p:["PC / DOS"],dev:"diasurgical (fan project)",c:"decomp",lic:"Fan project",repo:"diasurgical/devilutionX",d:"A reverse-engineered, modernised Diablo. Requires DIABDAT.MPQ from your own copy (GOG sells one). The shareware data is free.",needRom:true,romWord:"game data"},
+
+  // ---------- Source ports / engines ----------
+  {t:"GZDoom",y:2005,p:["PC / DOS"],dev:"ZDoom team",c:"port",lic:"GPLv3",repo:"ZDoom/gzdoom",d:"The most feature-rich Doom source port. Works with Doom, Heretic, Hexen, Strife and Freedoom WADs."},
+  {t:"Chocolate Doom",y:2005,p:["PC / DOS"],dev:"Simon Howard",c:"port",lic:"GPLv2",repo:"chocolate-doom/chocolate-doom",d:"A faithful, vanilla-accurate Doom port."},
+  {t:"Crispy Doom",y:2014,p:["PC / DOS"],dev:"Fabian Greffrath",c:"port",lic:"GPLv2",repo:"fabiangreffrath/crispy-doom",d:"Chocolate Doom with higher resolution and quality-of-life improvements."},
+  {t:"PrBoom+",y:2006,p:["PC / DOS"],dev:"Community",c:"port",lic:"GPLv2",repo:"coelckers/prboom-plus",d:"A demo-compatible port favoured by speedrunners."},
+  {t:"Woof!",y:2019,p:["PC / DOS"],dev:"Fabian Greffrath",c:"port",lic:"GPLv2",repo:"fabiangreffrath/woof",d:"A continuation of Lee Killough's MBF port."},
+  {t:"Yamagi Quake II",y:2010,p:["PC / DOS"],dev:"Yamagi",c:"port",lic:"GPLv2",repo:"yquake2/yquake2",d:"An enhanced, faithful Quake II client."},
+  {t:"ioquake3",y:2005,p:["PC / DOS"],dev:"ioquake team",c:"port",lic:"GPLv2",repo:"ioquake/ioq3",d:"A maintained, cross-platform Quake III engine."},
+  {t:"OpenMW (Morrowind engine)",y:2008,p:["PC / DOS"],dev:"OpenMW team",c:"port",lic:"GPLv3",repo:"OpenMW/openmw",d:"An open reimplementation of the Morrowind engine. Requires your own Morrowind data."},
+  {t:"OpenRCT2 (RollerCoaster Tycoon 2)",y:2014,p:["PC / DOS"],dev:"OpenRCT2 team",c:"port",lic:"GPLv3",repo:"OpenRCT2/OpenRCT2",d:"An open reimplementation of RCT2. Requires the original game files."},
+  {t:"OpenTTD (Transport Tycoon Deluxe)",y:2004,p:["PC / DOS"],dev:"OpenTTD team",c:"port",lic:"GPLv2",repo:"OpenTTD/OpenTTD",d:"An open-source TTD remake. Ships with free replacement graphics, so you don't need the original."},
+  {t:"OpenXcom (UFO: Enemy Unknown)",y:2010,p:["PC / DOS"],dev:"OpenXcom team",c:"port",lic:"GPLv3",repo:"OpenXcom/OpenXcom",d:"An open reimplementation of X-COM. Requires the original data."},
+  {t:"OpenJazz (Jazz Jackrabbit)",y:2005,p:["PC / DOS"],dev:"AlisterT",c:"port",lic:"GPLv2",repo:"AlisterT/openjazz",d:"An open reimplementation of Jazz Jackrabbit. Works with the free shareware data."},
+
+  // ---------- Fully open-source games ----------
+  {t:"SuperTux",y:2003,p:["PC / DOS"],dev:"SuperTux team",c:"original",lic:"GPLv3",repo:"SuperTux/supertux",d:"A classic-style 2D platformer, completely free including all assets."},
+  {t:"SuperTuxKart",y:2006,p:["PC / DOS"],dev:"STK team",c:"original",lic:"GPLv3",repo:"supertuxkart/stk-code",d:"A free 3D kart racer in the spirit of Mario Kart."},
+  {t:"The Battle for Wesnoth",y:2003,p:["PC / DOS"],dev:"Wesnoth team",c:"original",lic:"GPLv2",repo:"wesnoth/wesnoth",d:"A turn-based fantasy strategy game."},
+  {t:"0 A.D.",y:2009,p:["PC / DOS"],dev:"Wildfire Games",c:"original",lic:"GPLv2 / CC-BY-SA",repo:"0ad/0ad",d:"A historical real-time strategy game in the style of Age of Empires."},
+];
+
+const $ = s => document.querySelector(s);
+const state = {q:"",cat:"",platform:"",sort:"year"};
+
+// Build platform dropdown
+const plats = [...new Set(GAMES.flatMap(g=>g.p))].sort();
+plats.forEach(p=>{const o=document.createElement("option");o.value=p;o.textContent=`${p} (${GAMES.filter(g=>g.p.includes(p)).length})`;$("#platform").appendChild(o)});
+
+// Category chips
+function renderChips(){
+  const chips=[["", `All (${GAMES.length})`],...Object.entries(CATS).map(([k,v])=>[k,`${v.label} (${GAMES.filter(g=>g.c===k).length})`])];
+  $("#chips").innerHTML="";
+  chips.forEach(([k,label])=>{
+    const el=document.createElement("span");
+    el.className="chip"+(state.cat===k?" active":"");
+    el.textContent=label;
+    el.onclick=()=>{state.cat=k;renderChips();render()};
+    $("#chips").appendChild(el);
+  });
+}
+
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+  const q=state.q.toLowerCase().trim();
+  let list=GAMES.filter(g=>
+    (!state.cat||g.c===state.cat) &&
+    (!state.platform||g.p.includes(state.platform)) &&
+    (!q||[g.t,g.dev,g.d,g.p.join(" "),g.repo,CATS[g.c].label,String(g.y)].join(" ").toLowerCase().includes(q))
+  );
+  list.sort((a,b)=> state.sort==="title"?a.t.localeCompare(b.t): state.sort==="year-desc"? b.y-a.y||a.t.localeCompare(b.t) : a.y-b.y||a.t.localeCompare(b.t));
+  $("#stats").textContent=`Showing ${list.length} of ${GAMES.length} entries`;
+  if(!list.length){$("#grid").innerHTML=`<div class="empty">Nothing matches your search. Commercial ROMs and unreleased source code aren't listed here, so many titles won't appear.</div>`;return}
+  $("#grid").innerHTML=list.map(g=>{
+    const cat=CATS[g.c];
+    const view=`https://github.com/${g.repo}`;
+    const dl=g.rel?`${view}/releases/latest`:`${view}/archive/HEAD.zip`;
+    return `<div class="card">
+      <div class="top"><div class="title">${esc(g.t)}</div><div class="year">${g.y}</div></div>
+      <div class="tags"><span class="tag ${cat.cls}">${cat.label}</span>${g.p.map(p=>`<span class="tag">${esc(p)}</span>`).join("")}</div>
+      <div class="desc">${esc(g.d)}</div>
+      ${g.needRom?`<div class="note">&#9888; Contains no game assets. To build it you need ${g.romWord?"your own legally obtained "+g.romWord:"a ROM you dumped from your own copy"}.</div>`:""}
+      <div class="meta"><b>Dev:</b> ${esc(g.dev)} &nbsp;·&nbsp; <b>License:</b> ${esc(g.lic)}</div>
+      <div class="btns">
+        <a class="btn dl" href="${dl}" target="_blank" rel="noopener">&#11015; ${g.rel?"Download WADs":"Download ZIP"}</a>
+        <a class="btn view" href="${view}" target="_blank" rel="noopener">View Source</a>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+$("#q").addEventListener("input",e=>{state.q=e.target.value;render()});
+$("#platform").addEventListener("change",e=>{state.platform=e.target.value;render()});
+$("#sort").addEventListener("change",e=>{state.sort=e.target.value;render()});
+renderChips();render();
+</script>
+</body>
+</html>

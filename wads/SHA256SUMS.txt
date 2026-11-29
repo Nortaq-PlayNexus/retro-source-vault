@@ -1,0 +1,2 @@
+7323bcc168c5a45ff10749b339960e98314740a734c30d4b9f3337001f9e703d  /home/user/retro-source-vault/wads/freedoom1.wad
+a8772e088847032510d97ba2312406a6998f21cbab44d4ff10696faa9c0ecd4b  /home/user/retro-source-vault/wads/freedoom2.wad

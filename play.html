@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Any Game · Retro Source Vault</title>
+<style>
+  :root{--bg:#0a0c14;--panel:#121624;--panel2:#181d2f;--line:#262d47;--text:#e8e8f0;--muted:#9aa0b8;--accent:#7c5cff;--accent2:#c43dff;--ok:#3ddc97;--warn:#ffb648;--bad:#ff6b6b}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{display:grid;grid-template-columns:360px 1fr;gap:14px;padding:14px;min-height:100vh}
+  @media (max-width:900px){.wrap{grid-template-columns:1fr}}
+  aside{display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  h1{font-size:18px;margin:0 0 4px}
+  h3{font-size:13px;margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  p{margin:0 0 8px;color:var(--muted)}
+  #drop{border:2px dashed #3a4370;border-radius:12px;padding:22px 14px;text-align:center;cursor:pointer;transition:.15s;background:var(--panel2)}
+  #drop.over{border-color:var(--accent);background:#1d1a3a}
+  #drop b{display:block;font-size:15px;margin-bottom:4px;color:var(--text)}
+  label.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;color:var(--muted)}
+  select,button,input[type=file]{font:inherit;color:var(--text)}
+  select{background:#0d1020;border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:200px}
+  button{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 12px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));border-color:transparent;font-weight:700;width:100%;padding:11px}
+  #det{display:none}
+  #det .sys{font-size:16px;font-weight:700}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-right:6px}
+  .pill.ok{background:#123a2b;color:var(--ok)} .pill.warn{background:#3d2c10;color:var(--warn)} .pill.bad{background:#3d1616;color:var(--bad)} .pill.doom{background:#2b1d4d;color:#c9b6ff}
+  #det-msg{white-space:pre-line}
+  .small{font-size:12px;color:var(--muted)}
+  #lib{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+  #lib li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}
+  #lib li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #lib li small{color:var(--muted)}
+  #lib button{padding:3px 8px;font-size:12px}
+  main{display:flex;flex-direction:column;gap:10px;min-height:70vh}
+  #stage{flex:1;position:relative;background:#05060a;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:480px}
+  #stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none}
+  #placeholder{position:absolute;inset:0;overflow:auto;padding:26px}
+  #placeholder h2{margin:0 0 6px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin:12px 0 18px}
+  .grid div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+  .grid div small{display:block;color:var(--muted);font-size:11px}
+  .grid.no div{border-color:#4a2330}
+  #bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  #bar .title{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #status{font-size:12px;color:var(--muted)}
+  kbd{background:#0d1020;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:12px}
+  #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2340;border:1px solid var(--line);padding:9px 16px;border-radius:9px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<div class="wrap">
+<aside>
+  <div class="card">
+    <h1>🎮 Play Any Game</h1>
+    <p>Load your own ROMs, disc images, ZIPs or WADs. Everything runs in your browser and files never leave your computer.</p>
+    <div id="drop" tabindex="0" role="button" aria-label="Choose a game file">
+      <b>Drop a game file here</b>
+      <span class="small">or click to browse · .nes .sfc .smc .z64 .gb .gbc .gba .nds .md .sms .gg .pce .a26 .iso .cue/.bin (zipped) .chd .pbp .zip .7z .wad</span>
+    </div>
+    <input type="file" id="file" hidden>
+  </div>
+
+  <div class="card" id="det" aria-live="polite">
+    <h3>Detected</h3>
+    <div><span class="pill" id="det-pill"></span><span class="sys" id="det-sys"></span></div>
+    <div class="small" id="det-file"></div>
+    <p id="det-msg" style="margin-top:8px"></p>
+    <label class="row">System
+      <select id="sys"></select>
+    </label>
+    <label class="row" id="bios-row">BIOS file <span class="small" id="bios-name">none</span>
+      <button id="btn-bios" type="button">Add…</button>
+    </label>
+    <input type="file" id="bios" hidden>
+    <p class="small" id="bios-note"></p>
+    <button class="primary" id="btn-play" disabled>▶ Play</button>
+  </div>
+
+  <div class="card">
+    <h3>Options</h3>
+    <label class="row">Look
+      <select id="look">
+        <option value="disabled">Original pixels</option>
+        <option value="sabr">Smooth (SABR upscale)</option>
+        <option value="bicubic">Soft (bicubic)</option>
+        <option value="crt-easymode.glslp">CRT (easymode)</option>
+        <option value="crt-lottes">CRT (Lottes)</option>
+        <option value="crt-geom.glslp">CRT (curved geom)</option>
+      </select>
+    </label>
+    <label class="row">Auto-start when detected <input type="checkbox" id="autostart" checked></label>
+    <label class="row">Remember games in library <input type="checkbox" id="remember" checked></label>
+    <label class="row">Compatibility (WebGL1 cores) <input type="checkbox" id="legacy"></label>
+    <p class="small">In game: arrows = D-pad, <kbd>X</kbd> <kbd>Z</kbd> <kbd>A</kbd> <kbd>S</kbd> = buttons, <kbd>Q</kbd>/<kbd>E</kbd> = shoulders, <kbd>Enter</kbd> = Start, <kbd>V</kbd> = Select. Gamepads work. Save states, remapping, screenshots and fullscreen are in the emulator toolbar.</p>
+  </div>
+
+  <div class="card">
+    <h3>Library <button id="btn-clear" class="small" style="float:right;padding:2px 8px">Clear</button></h3>
+    <ul id="lib"><li class="small">Games you play are kept here, stored only in this browser.</li></ul>
+  </div>
+</aside>
+
+<main>
+  <div id="bar">
+    <span class="title" id="now">No game loaded</span>
+    <span id="status"></span>
+    <button id="btn-stop" disabled>■ Stop</button>
+    <button id="btn-full" disabled>⛶ Fullscreen</button>
+  </div>
+  <div id="stage">
+    <div id="placeholder">
+      <h2>What runs here</h2>
+      <p>The file type is detected from its contents (headers, magic numbers, disc system IDs) and from the extension, and is then sent to the right player. You can always override the system.</p>
+      <div class="grid" id="grid-yes"></div>
+      <h2>What can't run in a browser</h2>
+      <div class="grid no">
+        <div>Nintendo Wii / WiiWare / Virtual Console <b>.wad</b><small>Dolphin only (PC). Encrypted.</small></div>
+        <div>GameCube <b>.iso/.rvz/.gcm</b><small>Dolphin only (PC)</small></div>
+        <div>Wii U, Switch<small>Cemu / PC emulators; encrypted</small></div>
+        <div>PlayStation 2 / 3, Xbox<small>PCSX2 / RPCS3 / xemu (PC)</small></div>
+        <div>Dreamcast<small>Flycast (PC)</small></div>
+        <div>Encrypted 3DS <b>.cia/.3ds</b><small>Not decrypted here</small></div>
+      </div>
+      <p class="small">Doom-engine IWAD/PWAD files (Doom, Doom II, Heretic, Hexen, Freedoom, Chex Quest…) open in the <b>Graphics Overhaul</b> renderer. Emulation uses <a href="https://emulatorjs.org" target="_blank" rel="noopener" style="color:#b9a8ff">EmulatorJS</a> (libretro cores, GPL), loaded from its CDN or from a local <code>emulatorjs/</code> folder. Only play games you own or that are freely licensed. This app ships no commercial ROMs.</p>
+    </div>
+    <iframe id="emu" title="Emulator" allow="fullscreen; gamepad; autoplay; cross-origin-isolated" allowfullscreen></iframe>
+    <iframe id="doom" title="Graphics Overhaul" allow="fullscreen; gamepad" allowfullscreen></iframe>
+  </div>
+</main>
+</div>
+<div id="toast"></div>
+<script src="engine/zip.js"></script>
+<script src="engine/romdetect.js"></script>
+<script src="engine/play.js"></script>
+</body>
+</html>

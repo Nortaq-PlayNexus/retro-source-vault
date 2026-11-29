@@ -1,0 +1,174 @@
+/* Retro Source Vault — exports: GZDoom PK3 material pack, offline bundle, download helpers.
+ * Everything is generated locally in the browser from the loaded WAD; nothing is uploaded anywhere. */
+(function () {
+  'use strict';
+  const RSV = (globalThis.RSV = globalThis.RSV || {});
+  const MAT = () => RSV.MAT;
+
+  function download(data, filename, mime) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    return blob.size;
+  }
+
+  let pngCanvas = null;
+  async function rgbaToPng(rgba, w, h) {
+    let c;
+    if (typeof OffscreenCanvas !== 'undefined') c = new OffscreenCanvas(w, h);
+    else { pngCanvas = pngCanvas || document.createElement('canvas'); c = pngCanvas; c.width = w; c.height = h; }
+    const ctx = c.getContext('2d');
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), w, h), 0, 0);
+    const blob = c.convertToBlob ? await c.convertToBlob({ type: 'image/png' }) : await new Promise((r) => c.toBlob(r, 'image/png'));
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  const canvasPng = (canvas) => new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Canvas capture failed'))), 'image/png'));
+
+  /**
+   * Seamless bake: T(u,v) = Σ wx·wy·f(u - aW, v - bH) with smooth ramps (1 at 0 → 0 at the far edge),
+   * so T(0)=T(W) and T(0)=T(H): procedural noise wraps without seams while the original texture stays aligned.
+   */
+  function seamlessBake(R, key, scale, st) {
+    const t = R.scene.tex.get(key) || (R._uploadMaterialTexture(key, 16), R.scene.tex.get(key));
+    const W = t.w, H = t.h;
+    const shifts = [[0, 0], [-W, 0], [0, -H], [-W, -H]];
+    const parts = shifts.map((s) => R.bakeMaterial(key, scale, s, st));
+    const { w, h } = parts[0];
+    const out = { ...parts[0], albedo: new Uint8Array(w * h * 4), normal: new Uint8Array(w * h * 4), mat: new Uint8Array(w * h * 4) };
+    const ramp = (x) => { const k = Math.min(1, Math.max(0, x)); return 1 - k * k * (3 - 2 * k); };
+    const wx = new Float32Array(w), wy = new Float32Array(h);
+    for (let x = 0; x < w; x++) wx[x] = ramp((x + 0.5) / w);
+    for (let y = 0; y < h; y++) wy[y] = ramp((y + 0.5) / h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const ws = [wx[x] * wy[y], (1 - wx[x]) * wy[y], wx[x] * (1 - wy[y]), (1 - wx[x]) * (1 - wy[y])];
+      for (const ch of ['albedo', 'normal', 'mat']) {
+        for (let c = 0; c < 3; c++) out[ch][i + c] = Math.round(ws[0] * parts[0][ch][i + c] + ws[1] * parts[1][ch][i + c] + ws[2] * parts[2][ch][i + c] + ws[3] * parts[3][ch][i + c]);
+        out[ch][i + 3] = parts[0][ch][i + 3];
+      }
+      // renormalise the blended tangent-space normal
+      const n = out.normal; let nx = n[i] / 127.5 - 1, ny = n[i + 1] / 127.5 - 1, nz = n[i + 2] / 127.5 - 1;
+      const l = Math.hypot(nx, ny, nz) || 1; n[i] = Math.round((nx / l + 1) * 127.5); n[i + 1] = Math.round((ny / l + 1) * 127.5); n[i + 2] = Math.round((nz / l + 1) * 127.5);
+    }
+    return out;
+  }
+
+  const SAFE = /^[A-Z0-9_\-[\]]{1,8}$/;
+
+  /**
+   * Build a GZDoom-compatible PK3: hires/ albedo replacements (auto-scaled by GZDoom to the original size),
+   * normal + specular maps and brightmaps wired up through GLDEFS material definitions.
+   * opts: { scope: 'map'|'all', scale, dxNormals, onProgress(i, n, name), signal }
+   */
+  async function buildMaterialPack(app, opts = {}) {
+    // pause the interactive view while baking (keeps the GPU and main thread free; the UI stays responsive)
+    const was = app.state.capturing; app.state.capturing = true;
+    try { return await buildMaterialPackInner(app, opts); } finally { app.state.capturing = was; }
+  }
+  async function buildMaterialPackInner(app, opts) {
+    const R = app.state.renderer, A = app.state.assets;
+    if (!R || !R.scene || !A) throw new Error('Load a map first');
+    const st = { ...app.settings };
+    const scale = opts.scale || 4;
+    let keys;
+    if (opts.scope === 'all') keys = [...A.texOrder.map((n) => 'T:' + n), ...[...A.flatLumps.keys()].map((n) => 'F:' + n)];
+    else keys = [...R.scene.tex.keys()];
+    keys = [...new Set(keys)].filter((k) => SAFE.test(k.slice(2).toUpperCase()) && !/^SKY/.test(k.slice(2).toUpperCase()));
+    // a hires/ name replaces any graphic with that name, so skip a flat whose name is also a wall texture
+    const texNames = new Set(keys.filter((k) => k.startsWith('T:')).map((k) => k.slice(2).toUpperCase()));
+    keys = keys.filter((k) => k.startsWith('T:') || !texNames.has(k.slice(2).toUpperCase()));
+    keys.sort();
+    const zip = new RSV.ZipWriter();
+    const gldefs = ['// Generated by Retro Source Vault — Graphics Overhaul material baker', `// Source: ${app.state.wadLabel} · overhaul strength ${st.strength} · ${scale}x · normals ${opts.dxNormals ? 'DirectX (-Y)' : 'OpenGL (+Y)'}`, '// Dynamic lights must be enabled in GZDoom for normal/specular maps to show.', ''];
+    const stats = { textures: 0, flats: 0, hires: 0, brightmaps: 0, skipped: [] };
+    const M = MAT();
+    for (let i = 0; i < keys.length; i++) {
+      if (opts.signal && opts.signal.aborted) throw new Error('Export cancelled');
+      const key = keys[i], isFlat = key.startsWith('F:'), name = key.slice(2).toUpperCase();
+      if (opts.onProgress) opts.onProgress(i, keys.length, name);
+      const img = isFlat ? A.flat(key.slice(2)) : A.texture(key.slice(2));
+      if (!img) { stats.skipped.push(name + ' (missing)'); continue; }
+      const mat = app.materials(key);
+      if (mat.mat === M.SKY) continue;
+      let b;
+      try { b = seamlessBake(R, key, Math.min(scale, Math.floor(R.maxTex / Math.max(img.w, img.h))), st); }
+      catch (e) { stats.skipped.push(`${name} (${e.message})`); continue; }
+      if (opts.dxNormals) for (let p = 1; p < b.normal.length; p += 4) b.normal[p] = 255 - b.normal[p];
+      const spec = new Uint8Array(b.w * b.h * 4), bright = new Uint8Array(b.w * b.h * 4);
+      let maxBright = 0, roughSum = 0;
+      for (let p = 0; p < spec.length; p += 4) {
+        spec[p] = spec[p + 1] = spec[p + 2] = b.mat[p]; spec[p + 3] = 255;
+        bright[p] = bright[p + 1] = bright[p + 2] = b.mat[p + 2]; bright[p + 3] = 255;
+        maxBright = Math.max(maxBright, b.mat[p + 2]); roughSum += b.mat[p + 1];
+      }
+      const rough = roughSum / (b.w * b.h) / 255;
+      const keepOriginalArt = mat.mat === M.KEEP || mat.mat === M.LIQUID; // gameplay-critical / animated: original art stays
+      if (!keepOriginalArt) { zip.add(`hires/${name}.png`, await rgbaToPng(b.albedo, b.w, b.h)); stats.hires++; }
+      zip.add(`materials/normalmaps/${name}.png`, await rgbaToPng(b.normal, b.w, b.h));
+      zip.add(`materials/specular/${name}.png`, await rgbaToPng(spec, b.w, b.h));
+      const lines = [`material ${isFlat ? 'flat' : 'texture'} "${name}"`, '{', `   normal "materials/normalmaps/${name}.png"`, `   specular "materials/specular/${name}.png"`,
+        `   glossiness ${(4 + (1 - rough) * 60).toFixed(1)}`, `   specularlevel ${(0.15 + (1 - rough) * 0.85).toFixed(2)}`];
+      if (maxBright > 24 && mat.mat !== M.LIQUID) { zip.add(`materials/brightmaps/${name}.png`, await rgbaToPng(bright, b.w, b.h)); lines.push(`   brightmap "materials/brightmaps/${name}.png"`); stats.brightmaps++; }
+      lines.push('}', '');
+      gldefs.push(...lines);
+      if (isFlat) stats.flats++; else stats.textures++;
+      if (i % 4 === 3) await new Promise((r) => setTimeout(r, 0));
+    }
+    zip.add('GLDEFS.txt', gldefs.join('\n'));
+    zip.add('README-OVERHAUL.txt', [
+      'Graphics Overhaul material pack (generated locally by Retro Source Vault)',
+      '',
+      `Source WAD(s): ${app.state.wadLabel}`,
+      `Contents: ${stats.textures} wall textures, ${stats.flats} flats, ${stats.hires} hi-res albedo replacements (${scale}x), ${stats.brightmaps} brightmaps.`,
+      '',
+      'Use with GZDoom (full original gameplay, enhanced surfaces):',
+      `  gzdoom -iwad ${app.state.wadLabel.split(' + ')[0]} -file this-pack.pk3`,
+      'Enable dynamic lights (Options > Display > Dynamic Lights) so normal and specular maps are visible.',
+      '',
+      'Notes:',
+      '- This pack only replaces graphics. Maps, things and gameplay come from your unmodified WAD.',
+      '- Switches, doors, exit signs, teleporters and liquids keep their original art (gameplay readability);',
+      '  they still receive normal/specular maps.',
+      '- Normal maps use the ' + (opts.dxNormals ? 'DirectX (-Y)' : 'OpenGL (+Y)') + ' convention; re-export with the other option if bumps look inverted.',
+      '- The screen-space reflections, volumetric haze and pool-water shading of the browser renderer are',
+      '  shader effects and are not part of this pack.',
+      '- Derived from your WAD\'s art: only share it if the WAD\'s licence allows (Freedoom: BSD-3-Clause).',
+      stats.skipped.length ? `- Skipped: ${stats.skipped.join(', ')}` : '',
+    ].join('\n'));
+    const bytes = zip.build();
+    return { bytes, stats, count: keys.length };
+  }
+
+  /** Offline bundle: single-file renderer + the WAD + start scripts (+ the user's current settings). */
+  async function buildOfflineBundle(app) {
+    const zip = new RSV.ZipWriter();
+    const r = await fetch('enhanced-game.standalone.html');
+    if (!r.ok) throw new Error('enhanced-game.standalone.html is missing on the server (run tools/build_standalone.py)');
+    let html = await r.text();
+    const preset = JSON.stringify(app.settings);
+    html = html.replace('</head>', `<script>try{if(!localStorage.getItem('rsv-overhaul-settings-v1'))localStorage.setItem('rsv-overhaul-settings-v1',${JSON.stringify(preset)});}catch(e){}</script>\n</head>`);
+    zip.add('enhanced-game.html', html);
+    for (const h of app.state.wadHashes) zip.add(`wads/${h.name.split('/').pop()}`, new Uint8Array(h.buffer));
+    const wad = app.state.wadHashes[0] ? app.state.wadHashes[0].name.split('/').pop() : 'freedoom2.wad';
+    const url = `http://localhost:8000/enhanced-game.html?wad=${encodeURIComponent(wad)}&map=${app.state.mapName || ''}`;
+    zip.add('start-windows.bat', `@echo off\r\ncd /d "%~dp0"\r\nstart "" "${url}"\r\npython -m http.server 8000 || py -m http.server 8000\r\n`);
+    zip.add('start-mac-linux.sh', `#!/bin/sh\ncd "$(dirname "$0")"\n( sleep 1; (xdg-open "${url}" || open "${url}") >/dev/null 2>&1 ) &\npython3 -m http.server 8000\n`);
+    zip.add('README.txt', [
+      'Graphics Overhaul — offline bundle',
+      '', 'Double-click start-windows.bat (Windows) or run sh start-mac-linux.sh (macOS/Linux). Needs Python 3.',
+      `It serves this folder on ${url.split('/enhanced')[0]} and opens the enhanced renderer with ${wad}.`,
+      'Your current graphics settings are pre-loaded the first time it opens.',
+      '', 'Without Python: open enhanced-game.html directly and drag the .wad file from wads/ onto the page.',
+      '', `WAD SHA-256: ${app.state.wadHashes.map((h) => `${h.name} ${h.sha256}`).join('; ')}`,
+      'The WAD is included byte-for-byte unmodified. Freedoom is BSD-licensed; do not redistribute commercial IWADs.',
+    ].join('\n'));
+    const fc = await fetch('wads/FREEDOOM-COPYING.txt').catch(() => null);
+    if (fc && fc.ok && /freedoom/i.test(wad)) zip.add('wads/FREEDOOM-COPYING.txt', await fc.text());
+    return zip.build();
+  }
+
+  RSV.Export = { download, rgbaToPng, canvasPng, seamlessBake, buildMaterialPack, buildOfflineBundle };
+  if (typeof module !== 'undefined') module.exports = RSV;
+})();

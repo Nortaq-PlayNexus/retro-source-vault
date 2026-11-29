@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graphics Overhaul — WAD Renderer (Retro Source Vault)</title>
+<style>
+  :root{--bg:#07090f;--panel:rgba(18,22,36,.94);--line:#2a3050;--text:#e8eaf6;--muted:#9aa0c3;--accent:#ff4f8b;--accent2:#39d0ff;--ok:#3ddc97;--warn:#ffc857}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #app{position:fixed;inset:0}
+  #app.drag::after{content:"Drop IWAD (and optional PWADs) to load";position:absolute;inset:12px;border:3px dashed var(--accent2);border-radius:18px;display:grid;place-items:center;font-size:22px;background:rgba(7,9,15,.7);z-index:50}
+  canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;background:#000;cursor:crosshair}
+  .bar{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;z-index:10;pointer-events:none}
+  .bar>*{pointer-events:auto}
+  .pill{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;gap:6px;align-items:center;backdrop-filter:blur(6px)}
+  .brand{font-family:"Courier New",monospace;font-weight:700;letter-spacing:1px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;padding:0 4px}
+  select,button,.btn,input[type=file]::file-selector-button{background:#1e2338;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+  button:hover,.btn:hover{border-color:var(--accent2)}
+  #mode-buttons button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  label.file{position:relative;overflow:hidden}
+  label.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .hud{position:absolute;left:12px;bottom:12px;z-index:10;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#cfd3f0;text-shadow:0 1px 2px #000;pointer-events:none}
+  #hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:9;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;color:var(--muted);pointer-events:none}
+  #hint b{color:var(--text)}
+  .panel{position:absolute;top:62px;right:10px;bottom:10px;width:min(380px,calc(100% - 20px));background:var(--panel);border:1px solid var(--line);border-radius:14px;z-index:20;display:flex;flex-direction:column;backdrop-filter:blur(8px)}
+  .panel header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:700}
+  .panel .body{overflow:auto;padding:4px 14px 14px;font-size:13px}
+  .panel h4{margin:14px 0 6px;color:var(--accent2);font-size:12px;letter-spacing:.6px;text-transform:uppercase}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;color:#cdd1ee}
+  .row select{max-width:190px}
+  .rangewrap{display:flex;align-items:center;gap:6px}
+  .rangewrap input{width:130px;accent-color:var(--accent)}
+  .rangewrap em{font-style:normal;color:var(--muted);width:44px;text-align:right;font-variant-numeric:tabular-nums}
+  #report table{width:100%;border-collapse:collapse;font-size:12.5px}
+  #report td{border-bottom:1px solid #232842;padding:4px 2px;vertical-align:top}
+  #report td:first-child{color:var(--muted);width:42%}
+  #report ul{margin:4px 0;padding-left:18px;color:#cdd1ee}
+  #help kbd{background:#252b45;border:1px solid #3a4168;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:12px}
+  #help li{margin:4px 0}
+  .overlay{position:absolute;inset:0;display:grid;place-items:center;z-index:40;background:rgba(5,7,12,.82)}
+  .overlay[hidden]{display:none}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 26px;max-width:640px;width:calc(100% - 40px)}
+  .spinner{width:34px;height:34px;border:3px solid #2a3050;border-top-color:var(--accent2);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:12px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #error .card{border-color:#6b2337}
+  #error pre{white-space:pre-wrap;color:#ffb3c6;font-size:12px;max-height:45vh;overflow:auto}
+  #toast{position:absolute;left:50%;top:70px;transform:translate(-50%,-10px);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;z-index:30;opacity:0;transition:.25s;pointer-events:none;max-width:90%}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  [hidden]{display:none!important}
+  #btn-download{background:#1e2338;opacity:.55}
+  #btn-download.ready{opacity:1;background:linear-gradient(90deg,#ff4f8b,#b43cff);border-color:#ff4f8b;color:#fff;font-weight:700;animation:pulse 1.6s ease-in-out 3}
+  @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,79,139,.25)}}
+  #btn-tour.active{background:var(--ok);border-color:var(--ok);color:#06210f}
+  .dl{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:rgba(10,13,24,.6)}
+  .dl b{display:block;margin-bottom:2px}.dl p{margin:2px 0 8px;color:var(--muted);font-size:12px;line-height:1.45}
+  .dl .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.dl select{padding:5px 6px}
+  .dl button.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .dl button:disabled{opacity:.45;cursor:not-allowed}
+  #dl-progress{position:sticky;top:0;background:#101527;border:1px solid var(--accent2);border-radius:10px;padding:8px 10px;margin:8px 0;font-size:12.5px}
+  #dl-progress .barbg{height:6px;background:#232a46;border-radius:4px;margin-top:6px;overflow:hidden}#dl-progress .barfg{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}
+  #rec{position:absolute;right:14px;bottom:14px;z-index:12;background:#3a0f1b;border:1px solid #ff4f6b;color:#ffd0da;border-radius:10px;padding:6px 12px;font:600 12px system-ui}
+  #rec::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3355;margin-right:7px;animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:.2}}
+  #app.cinematic .bar,#app.cinematic .hud,#app.cinematic #hint,#app.cinematic .panel{display:none!important}
+  .notice{font-size:12px;color:var(--warn);background:#2d2410;border:1px solid #5a4815;border-radius:8px;padding:8px 10px;margin:10px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="view" tabindex="0" aria-label="3D view of the loaded map"></canvas>
+
+  <div class="bar">
+    <div class="pill"><span class="brand">GRAPHICS OVERHAUL</span></div>
+    <div class="pill">
+      <select id="bundled" title="Bundled free WADs">
+        <option value="">Bundled WAD…</option>
+        <option value="freedoom1.wad">Freedoom: Phase 1</option>
+        <option value="freedoom2.wad">Freedoom: Phase 2</option>
+      </select>
+      <label class="file btn" title="Load your own legally owned IWAD (+ optional PWADs)">Load WAD…<input id="file" type="file" accept=".wad,.WAD" multiple></label>
+      <select id="map-select" title="Map"></select>
+    </div>
+    <div class="pill" id="mode-buttons">
+      <button data-mode="0" title="Palette + COLORMAP light diminishing, as the original renderer">Original</button>
+      <button data-mode="1" title="Pool-style enhanced renderer">Enhanced</button>
+      <button data-mode="2" title="Original on the left, enhanced on the right (drag to move the divider)">Split</button>
+    </div>
+    <div class="pill">
+      <button id="btn-settings" title="Graphics settings (G)">⚙ Settings</button>
+      <button id="btn-report" title="WAD inspection report (I)">WAD report</button>
+      <button id="btn-save" title="Save position (F5)">Save</button>
+      <button id="btn-load" title="Load position (F9)">Load</button>
+      <button id="btn-shot" title="Screenshot (P)">Shot</button>
+      <button id="btn-tour" title="Automatic camera tour through the map (T)">Tour</button>
+      <button id="btn-download" title="Downloads become available once the map is enhanced (J)" disabled>Download</button>
+      <button id="btn-full" title="Fullscreen (F)">Full</button>
+      <button id="btn-help" title="Help (H)">?</button>
+    </div>
+  </div>
+
+  <div class="hud"><div id="hud-map"></div><div id="hud-stats"></div></div>
+  <div id="hint">Click the view to look around · <b>WASD</b> move · <b>Shift</b> run · <b>Tab</b> switch renderer · <b>N</b> noclip · <b>H</b> help</div>
+
+  <section class="panel" id="settings" hidden>
+    <header>Graphics settings <button data-close="#settings">✕</button></header>
+    <div class="body" id="settings-body"></div>
+  </section>
+
+  <section class="panel" id="downloads" hidden>
+    <header>Download enhanced <button data-close="#downloads">✕</button></header>
+    <div class="body" id="downloads-body">
+      <div id="dl-progress" hidden><span id="dl-msg">Working…</span> <button id="dl-cancel" style="float:right;padding:2px 8px">Cancel</button><div class="barbg"><div class="barfg" id="dl-bar"></div></div></div>
+      <div class="dl"><b>Photo (PNG)</b><p>Supersampled still of the current view. Temporal accumulation over many frames removes aliasing and noise.</p>
+        <div class="acts"><select id="dl-photo-res"><option value="1920x1080">1920×1080</option><option value="2560x1440">2560×1440</option><option value="3840x2160" selected>3840×2160 (4K)</option></select>
+        <button class="go" id="dl-photo">Download photo</button><button id="dl-shot">Quick screenshot</button></div></div>
+      <div class="dl"><b>Before / after (PNG)</b><p>Original renderer and enhanced renderer from the same viewpoint, side by side.</p>
+        <div class="acts"><button class="go" id="dl-compare">Download comparison</button></div></div>
+      <div class="dl"><b>Flythrough video (WebM)</b><p>Records the automatic tour (or whatever you do) straight from the canvas.</p>
+        <div class="acts"><select id="dl-video-len"><option value="20">20 s</option><option value="45" selected>45 s</option><option value="90">90 s</option><option value="0">Whole tour</option></select>
+        <label style="display:flex;gap:4px;align-items:center;color:var(--muted)"><input type="checkbox" id="dl-video-tour" checked> auto tour</label>
+        <button class="go" id="dl-video">Record</button></div></div>
+      <div class="dl"><b>GZDoom material pack (.pk3)</b><p>Bakes the enhanced surfaces into hi-res textures, normal maps, specular maps and brightmaps with GLDEFS. Play the <i>real game</i> in GZDoom with full gameplay and the enhanced surfaces. Shader effects such as SSR and haze aren't included.</p>
+        <div class="acts"><select id="dl-pk3-scope"><option value="map">This map's textures</option><option value="all">Every texture + flat in the WAD</option></select>
+        <select id="dl-pk3-scale"><option value="2">2× (fast)</option><option value="4" selected>4×</option><option value="8">8× (huge)</option></select>
+        <select id="dl-pk3-normals"><option value="gl">Normals: OpenGL</option><option value="dx">Normals: DirectX</option></select>
+        <button class="go" id="dl-pk3">Build .pk3</button></div></div>
+      <div class="dl"><b>Automatic gallery (ZIP)</b><p>Picks viewpoints along the auto-tour route and renders before/after photos of each.</p>
+        <div class="acts"><select id="dl-gal-scope"><option value="map">This map: 8 viewpoints</option><option value="all">Every map: 2 viewpoints each</option></select>
+        <button class="go" id="dl-gallery">Build gallery</button></div></div>
+      <div class="dl"><b>Offline bundle (ZIP)</b><p>Single-file renderer + the loaded WAD (byte-identical) + start scripts + your current settings, so it runs anywhere without this site.</p>
+        <div class="acts"><button class="go" id="dl-bundle">Download bundle</button></div></div>
+      <div class="dl"><b>Settings</b><p>Share your look: export or import the graphics settings, or copy a link to this exact view.</p>
+        <div class="acts"><button id="dl-settings">Export JSON</button><label class="file btn">Import JSON<input id="dl-settings-in" type="file" accept=".json,application/json"></label><button id="dl-link">Copy view link</button></div></div>
+    </div>
+  </section>
+  <section class="panel" id="report" hidden>
+    <header>WAD inspection report <button data-close="#report">✕</button></header>
+    <div class="body" id="report-body"><p>No WAD loaded.</p></div>
+  </section>
+
+  <section class="panel" id="help" hidden>
+    <header>Help &amp; controls <button data-close="#help">✕</button></header>
+    <div class="body">
+      <div class="notice">This tab is the <b>graphics overhaul layer</b>, running in explorer mode. It renders the original map data, textures and sprites through an original-accurate renderer and a new enhanced renderer. Monster AI, weapons, doors and triggers live in the game engine (a WebAssembly build of a GPL source port), which isn't included here. See BUILD.md for how the renderer plugs into it.</div>
+      <h4>Movement (vanilla Doom constants)</h4>
+      <ul>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows: move, strafe, turn · <kbd>Alt</kbd>+arrows: strafe</li>
+        <li><kbd>Shift</kbd>: run · mouse: look (click the view for pointer lock, <kbd>Esc</kbd> releases it)</li>
+        <li><kbd>N</kbd>: noclip (fly through closed doors) · <kbd>Space</kbd>/<kbd>C</kbd>: up/down while in noclip</li>
+        <li><kbd>R</kbd>: return to player start · <kbd>[</kbd> <kbd>]</kbd>: previous/next map</li>
+        <li>Gamepad: left stick moves, right stick looks, A/B fly up/down in noclip</li>
+      </ul>
+      <h4>Rendering</h4>
+      <ul>
+        <li><kbd>Tab</kbd>: cycle Original → Enhanced → Split · <kbd>,</kbd> <kbd>.</kbd>: move the split line (or drag it with the mouse)</li>
+        <li><kbd>G</kbd>: settings · <kbd>I</kbd>: WAD report · <kbd>F</kbd>: fullscreen · <kbd>P</kbd>: screenshot</li>
+        <li><kbd>F5</kbd> / <kbd>F9</kbd>: save/load your position (IndexedDB)</li>
+      </ul>
+      <h4>Automation &amp; downloads</h4>
+      <ul>
+        <li><kbd>T</kbd>: automatic camera tour (any key/mouse input other than T/U/V stops it) · <kbd>U</kbd>: hide the UI (cinematic)</li>
+        <li><kbd>J</kbd>: downloads panel (photo, before/after, video, GZDoom .pk3, gallery, offline bundle) · <kbd>V</kbd>: start/stop recording</li>
+        <li>Auto quality (Settings → Automation) lowers the internal resolution, then the preset, to keep it smooth</li>
+      </ul>
+      <h4>Legal</h4>
+      <p>Bundled: Freedoom Phase 1 and 2 (BSD licence, see wads/FREEDOOM-COPYING.txt). Load commercial WADs only from copies you own. Nothing is uploaded: files are read locally in your browser. POOLS was used only as a mood reference; no POOLS assets are included.</p>
+    </div>
+  </section>
+
+  <div class="overlay" id="loading"><div class="card"><div class="spinner"></div><div id="loading-msg" style="font-weight:700">Starting…</div><div id="loading-sub" style="color:var(--muted);font-size:13px;margin-top:4px"></div></div></div>
+  <div class="overlay" id="error" hidden><div class="card"><h3 id="error-title" style="margin-top:0;color:#ff8fb3"></h3><pre id="error-detail"></pre><button id="error-close">Close</button></div></div>
+  <div id="toast"></div>
+  <div id="rec" hidden>REC</div>
+</div>
+
+<script src="engine/wad.js"></script>
+<script src="engine/map.js"></script>
+<script src="engine/assets.js"></script>
+<script src="engine/lightbake.js"></script>
+<script src="engine/shaders.js"></script>
+<script src="engine/renderer.js"></script>
+<script src="engine/explorer.js"></script>
+<script src="engine/zip.js"></script>
+<script src="engine/tour.js"></script>
+<script src="engine/export.js"></script>
+<script src="engine/app.js"></script>
+</body>
+</html>

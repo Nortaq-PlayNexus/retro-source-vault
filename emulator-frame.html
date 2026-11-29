@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emulator</title>
+<style>
+  html,body{margin:0;height:100%;background:#05060a;color:#e8e8f0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  #game{width:100%;height:100%}
+  #msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:30px;text-align:center}
+  #msg div{max-width:560px;background:#141826;border:1px solid #2a3150;border-radius:12px;padding:20px 24px}
+  #msg h2{margin:0 0 8px;font-size:18px;color:#ff8a8a}
+  code{background:#0b0e18;padding:1px 6px;border-radius:5px}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="msg"><div><h2 id="msg-title"></h2><p id="msg-body"></p></div></div>
+<script>
+/* Hosts one EmulatorJS session. play.html puts the job in parent.RSVPlay.pending and reloads this
+   frame for each new game, so every game starts from a clean emulator. The file never leaves the browser. */
+(function () {
+  'use strict';
+  function fail(title, body) {
+    document.getElementById('msg-title').textContent = title;
+    document.getElementById('msg-body').innerHTML = body;
+    document.getElementById('msg').style.display = 'flex';
+    try { parent.RSVPlay && parent.RSVPlay.onFrameEvent('error', { title }); } catch (e) {}
+  }
+  let job = null;
+  try { job = parent.RSVPlay && parent.RSVPlay.pending; } catch (e) {}
+  if (!job) { fail('Nothing to play', 'Open <code>play.html</code> and choose a game file.'); return; }
+  const report = (type, detail) => { try { parent.RSVPlay.onFrameEvent(type, detail); } catch (e) {} };
+
+  if (job.threads && !self.crossOriginIsolated) {
+    fail('This system needs a cross-origin isolated page',
+      `${job.label} runs on a multi-threaded core, and that needs <code>SharedArrayBuffer</code>.<br><br>` +
+      `Start the server with <code>python3 tools/serve.py 8000</code> (it sends the COOP/COEP headers) and open ` +
+      `<code>http://localhost:8000/play.html</code> directly in a browser tab, not inside an embedded preview.`);
+    return;
+  }
+
+  // Re-create the files in this frame's realm: EmulatorJS uses `instanceof File`, which fails across frames.
+  const game = new File([job.file], job.name, { type: 'application/octet-stream' });
+  window.EJS_player = '#game';
+  window.EJS_core = job.system;
+  window.EJS_gameUrl = game;
+  window.EJS_gameName = job.name.replace(/\.[^.]+$/, '');
+  window.EJS_gameID = job.gameId;
+  if (job.bios) window.EJS_biosUrl = new File([job.bios], job.biosName || 'bios.bin');
+  window.EJS_pathtodata = job.dataPath;
+  window.EJS_color = '#7c5cff';
+  window.EJS_backgroundColor = '#05060a';
+  window.EJS_startOnLoaded = !!job.autostart;
+  window.EJS_startButtonName = 'Start ' + window.EJS_gameName.slice(0, 40);
+  window.EJS_threads = !!(job.threads && self.crossOriginIsolated);
+  window.EJS_volume = 0.6;
+  window.EJS_disableDatabases = true; // no third-party "game info" lookups
+  if (job.shader && job.shader !== 'disabled') window.EJS_defaultOptions = { shader: job.shader };
+  if (job.legacy) window.EJS_forceLegacyCores = true;
+  window.EJS_ready = () => report('ready');
+  window.EJS_onGameStart = () => report('start');
+  window.EJS_onExit = () => report('exit');
+  window.addEventListener('error', (e) => report('jserror', { message: String(e.message || e) }));
+
+  const s = document.createElement('script');
+  s.src = job.dataPath + 'loader.js';
+  s.crossOrigin = 'anonymous';
+  s.onload = () => report('loader');
+  s.onerror = () => fail('Could not load the emulator',
+    `The EmulatorJS files could not be downloaded from <code>${job.dataPath}</code>.<br><br>` +
+    `You are probably offline, or a blocker is stopping <code>cdn.emulatorjs.org</code>. To play offline, extract the ` +
+    `EmulatorJS release into <code>retro-source-vault/emulatorjs/</code> (see README → "Play Any Game"), so that ` +
+    `<code>emulatorjs/data/loader.js</code> exists. The player picks it up automatically.`);
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
